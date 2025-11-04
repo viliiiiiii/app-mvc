@@ -1,7 +1,9 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/helpers.php'; // gives redirect_with_message() and auth_logout()
+use App\Controllers\AuthController;
 
-auth_logout();
-redirect_with_message('login.php', 'Signed out successfully.', 'success');
+$app = require __DIR__ . '/bootstrap/app.php';
+
+$response = $app->make(AuthController::class)->logout();
+$response->send();
