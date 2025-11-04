@@ -2,14 +2,32 @@
 
 A lightweight PHP 8.2+ punch list manager designed for LAMP stacks with S3-compatible storage.
 
+## Architecture
+
+The application now follows a lightweight MVC structure that keeps routing logic, controllers, views, and domain services organized:
+
+- `bootstrap/app.php` bootstraps the dependency container and shared configuration.
+- `app/Core` contains framework primitives (container, application wrapper, base controller, view renderer, HTTP helpers).
+- `app/Controllers` houses request handlers for dashboard, authentication, tasks, and rooms.
+- `app/Repositories` offers thin data-access layers that wrap the existing helper functions.
+- `app/Views` contains PHP templates with layouts that render HTML responses.
+- `config/app.php` centralizes runtime configuration (timezone, base URL, PWA metadata).
+
+Existing entry points such as `index.php`, `tasks.php`, `rooms.php`, and authentication routes now delegate to controllers, which return typed responses rendered through the shared layout. Legacy helper functions remain available for business logic, but request flow is mediated entirely by the MVC layer.
+
+### Progressive Web App (PWA)
+
+The UI registers a service worker (`/service-worker.js`) and manifest (`/manifest.webmanifest`). Core assets are precached for offline access, and the layout links the manifest + theme color. Icons live in `assets/icons`. Browsers that support PWA install prompts will recognize the application automatically.
+
 ## Setup
 
 1. Run `composer install` to download dependencies (AWS SDK for PHP + Dompdf).
 2. Create a MySQL database and run the schema in `schema.sql` (or from README instructions).
 3. Copy `config.php.example` to `config.php` and fill in database and S3-compatible storage credentials.
 4. Run `php seed.php` once to seed the admin user (`admin@example.com` / `admin123`) and sample data.
-5. Point your web server's document root to this project directory.
+5. Point your web server's document root to this project directory (ensure rewrites or direct script access keep the PHP entry files reachable).
 6. Ensure the `/vendor` directory is web-accessible (if your deployment keeps it outside the web root, update autoload include paths accordingly).
+7. (Optional) For PWA install banners, serve the site over HTTPS so browsers trust the manifest + service worker.
 
 ## Self-hosted Object Storage
 
@@ -80,7 +98,8 @@ For alternative storage backends (Ceph, OpenIO, etc.), adjust the endpoint and p
 
 ## Development Notes
 
-- No PHP framework is used; the app relies on simple includes and helper functions.
+- A minimal custom MVC kernel replaces the previous include-based approach, while still relying on the battle-tested helper functions for lower-level logic.
 - CSRF tokens protect all forms and upload/delete actions.
 - File uploads go directly to the configured S3-compatible endpoint.
 - Exports make use of Dompdf and standard CSV output.
+- Quick bulk updates on the task list are now handled through a JSON endpoint with optimistic UI feedback.

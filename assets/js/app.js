@@ -619,4 +619,78 @@ onReady(() => {
   initNotifications();
   initRooms();
   initCommandPalette();
+  initTaskSelection();
 });
+
+function initTaskSelection() {
+  const checkAll = document.getElementById('toggle-all');
+  const checkboxes = Array.from(document.querySelectorAll('[data-task-check]'));
+  if (!checkboxes.length) return;
+
+  const exportInput = document.getElementById('selectedTasks');
+  const quickForm = document.querySelector('[data-quick-update]');
+  const quickSelected = quickForm ? quickForm.querySelector('[data-selected-input]') : null;
+  const counter = document.querySelector('[data-selected-counter]');
+
+  const selectedIds = () => checkboxes.filter((cb) => cb.checked).map((cb) => cb.value);
+
+  const updateState = () => {
+    const ids = selectedIds();
+    if (exportInput) exportInput.value = ids.join(',');
+    if (quickSelected) quickSelected.value = ids.join(',');
+    if (counter) counter.textContent = ids.length ? `${ids.length} selected` : 'No tasks selected.';
+  };
+
+  if (checkAll) {
+    checkAll.addEventListener('change', () => {
+      const checked = checkAll.checked;
+      checkboxes.forEach((cb) => {
+        cb.checked = checked;
+      });
+      updateState();
+    });
+  }
+
+  checkboxes.forEach((cb) => cb.addEventListener('change', updateState));
+  updateState();
+
+  if (!quickForm) return;
+
+  quickForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const ids = selectedIds();
+    if (!ids.length) {
+      if (typeof createToast === 'function') {
+        createToast({ id: 'quick-update-none', title: 'No tasks selected', body: 'Select at least one task to apply the quick update.', variant: 'warning' });
+      } else {
+        alert('Select at least one task.');
+      }
+      return;
+    }
+
+    const formData = new FormData(quickForm);
+    formData.set('selected', ids.join(','));
+
+    try {
+      const response = await fetch(quickForm.getAttribute('action') || quickForm.action || window.location.href, {
+        method: 'POST',
+        body: formData,
+        headers: { 'Accept': 'application/json' },
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || payload.error) {
+        throw new Error(payload.error || 'Request failed');
+      }
+      if (typeof createToast === 'function') {
+        createToast({ id: `quick-update-${Date.now()}`, title: 'Quick update applied', body: `${payload.updated || 0} task(s) updated.`, variant: 'success' });
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unable to update tasks.';
+      if (typeof createToast === 'function') {
+        createToast({ id: `quick-update-error-${Date.now()}`, title: 'Quick update failed', body: message, variant: 'danger' });
+      } else {
+        alert(message);
+      }
+    }
+  });
+}
